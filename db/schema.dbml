@@ -1,0 +1,58 @@
+Table users {
+  id bigint [pk, increment]
+  last_name varchar(100) [not null]
+  email varchar(255) [not null]
+  password_hash varchar(255) [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (`LOWER(email)`) [unique, name: 'ux_users_email']
+  }
+}
+
+Table tasks {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  title varchar(255) [not null]
+  date date [not null]
+  start_time time
+  end_time time
+  note text
+  done boolean [not null, default: false]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+  updated_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (user_id, date) [name: 'ix_tasks_user_date']
+  }
+}
+
+Table plans {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  title varchar(255) [not null]
+  created_at timestamptz [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (user_id, created_at) [name: 'ix_plans_user_created']
+  }
+}
+
+Table plan_tasks {
+  id bigint [pk, increment]
+  plan_id bigint [not null]
+  title varchar(255) [not null]
+  date date [not null]
+  start_time time
+  end_time time
+  note text
+  done boolean [not null, default: false]
+
+  indexes {
+    plan_id [name: 'ix_plan_tasks_plan']
+  }
+}
+
+Ref: tasks.user_id > users.id [delete: cascade]
+Ref: plans.user_id > users.id [delete: cascade]
+Ref: plan_tasks.plan_id > plans.id [delete: cascade]
