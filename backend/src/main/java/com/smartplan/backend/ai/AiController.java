@@ -4,7 +4,7 @@ import com.smartplan.backend.ai.dto.*;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/plans")
+@RequestMapping("/api/plans")
 public class AiController {
 
     private final AiService service;
