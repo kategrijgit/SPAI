@@ -22,7 +22,7 @@ public class JwtConfig {
     SecretKey jwtSecretKey(@Value("${jwt.secret}") String encodedSecret) {
         byte[] key = Base64.getDecoder().decode(encodedSecret);
         if (key.length < 32) {
-            throw new IllegalArgumentException("JWT_SECRET должен содержать минимум 32 случайных байта");
+            throw new IllegalArgumentException("JWT_SECRET musi zawierać co najmniej 32 losowe bajty (Base64)");
         }
         return new SecretKeySpec(key, "HmacSHA256");
     }

@@ -1,8 +1,14 @@
 # Backend API
 
-The local backend listens on `http://127.0.0.1:8080`. Except for health and
+The backend listens on `http://127.0.0.1:8080`. Except for health and
 authentication, API routes require a JWT in the `Authorization: Bearer <token>`
-header.
+header. Tokens are valid for 1 hour.
+
+Errors are returned as JSON with a Polish message that the frontend shows to the user:
+
+```json
+{"status":400,"message":"Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia"}
+```
 
 ## Health
 
@@ -20,6 +26,9 @@ Public. Returns `{"status":"UP","service":"SmartPlan AI backend"}`.
 {"lastName":"Example","email":"user@example.com","password":"secret123"}
 ```
 
+The password must have at least 6 characters. Emails are case-insensitive;
+registering an existing email returns HTTP 409.
+
 ### Login
 
 `POST /api/auth/login`
@@ -28,17 +37,21 @@ Public. Returns `{"status":"UP","service":"SmartPlan AI backend"}`.
 {"email":"user@example.com","password":"secret123"}
 ```
 
-Both routes return a JWT and public user data. Password hashes are never returned.
+Both routes return a JWT and public user data. Password hashes are never returned:
+
+```json
+{"token":"eyJ...","user":{"id":1,"lastName":"Example","email":"user@example.com"}}
+```
 
 ### Current user
 
 `GET /api/auth/me`
 
-Requires a JWT. Returns the token subject as `userId` and the account email.
+Returns `{"id":1,"lastName":"Example","email":"user@example.com"}`.
 
 ## Calendar tasks
 
-Both routes require a JWT and operate only on the current user's tasks.
+Both routes operate only on the current user's tasks.
 
 ### Read tasks
 
@@ -49,7 +62,7 @@ Returns tasks ordered by date and start time:
 ```json
 [
   {
-    "id":"1710000000000",
+    "id":"12",
     "title":"Prepare a presentation",
     "date":"2026-12-06",
     "start":"10:00",
@@ -60,63 +73,87 @@ Returns tasks ordered by date and start time:
 ]
 ```
 
-### Replace tasks
+### Save tasks
 
 `PUT /api/tasks/batch`
 
-The body is the complete task list for the current user. Tasks omitted from the
-body are deleted for that user; an empty array clears only that user's calendar.
-IDs must be unique, times use `HH:mm`, and end time must be after start time.
+The body is the complete task list for the current user. The response is the saved
+list in the same format as `GET /api/tasks`.
+
+- A task whose `id` matches one of the user's tasks is updated (the ID stays the same).
+- A task with `id: null` (or an unknown ID) is created; the server assigns its ID.
+- The user's tasks missing from the body are deleted; an empty array clears the calendar.
+- IDs in one request must be unique, times use `HH:mm`, and the end time must be after the start time.
 
 ## AI plan generation
 
 `POST /api/plans/generate`
 
-Requires a JWT and an `OPENROUTER_API_KEY` in the backend process environment.
+Requires an `OPENROUTER_API_KEY` in the backend process environment.
 
 ```json
-{"prompt":"Plan my study week","clarification":"I am free after 18:00"}
+{"prompt":"Zaplanuj mi tydzień nauki","clarification":"Jestem wolny po 18:00"}
 ```
 
-The response `status` is `ok`, `clarify`, or `error`. Successful responses include
-generated tasks; clarification responses include questions. Generated plans are
-returned to the caller but are not automatically archived.
+The response `status` is `ok`, `clarify`, or `error`:
+
+- `ok` — `tasks` contains the generated tasks (not saved yet; the frontend adds them with `PUT /api/tasks/batch`);
+- `clarify` — `questions` contains questions; send the answers in `clarification` with the same `prompt`;
+- `error` — `message` describes the problem.
 
 ## Plan history
-
-Both routes require a JWT. Plans are stored per account in the local database.
 
 ### List archived plans
 
 `GET /api/plans/history`
 
-Returns the current user's plans newest first.
+Returns the current user's plans, newest first:
 
-### Archive a plan snapshot
+```json
+[
+  {
+    "id":"3",
+    "title":"Tydzień 50",
+    "createdAt":"2026-12-09T16:32:00.123Z",
+    "tasksCount":2,
+    "completedCount":1,
+    "sampleTasks":["Read chapter 1","Finish API"],
+    "tasks":[{"id":"7","title":"Read chapter 1","date":"2026-12-10","start":"10:00","end":"11:00","note":"","done":true}]
+  }
+]
+```
+
+`createdAt` is an ISO-8601 UTC timestamp. `tasks` is the full copy of the calendar at
+the time of archiving (from the `plan_tasks` table).
+
+### Archive the current calendar
 
 `POST /api/plans/archive`
 
 ```json
-{
-  "id":"plan-1710000000000",
-  "title":"Schedule snapshot",
-  "createdAt":"6.12.2026, 18:00:00",
-  "tasksCount":4,
-  "completedCount":2,
-  "sampleTasks":["Read chapter 1","Finish API"]
-}
+{"title":"Tydzień 50"}
 ```
 
-The server generates its own archive ID and timestamp, associates the record with
-the authenticated user, and returns the saved record. Client-provided `id` and
-`createdAt` values are accepted for compatibility but are not trusted or stored.
+The server copies all of the user's current tasks into a new plan and returns it.
+Archiving an empty calendar returns HTTP 400.
 
-## Local database and secrets
+### Delete an archived plan
 
-The `local` profile uses a file-backed H2 database at `backend/data/smartplan.mv.db`.
+`DELETE /api/plans/history/{id}`
+
+Returns HTTP 204. A plan that does not exist or belongs to another user returns HTTP 404.
+
+## Databases and secrets
+
+- Profile `local` (default): file-backed H2 database at `backend/data/smartplan.mv.db`;
+  tables are created by Hibernate.
+- Profile `postgres`: PostgreSQL from `docker-compose.yml`; the schema is created by
+  Flyway from `db/migrations` (`V1__initial_schema.sql`, then any later `V2__...`).
+
 JWT signing requires `JWT_SECRET` (Base64 encoding of at least 32 random bytes).
-AI generation requires `OPENROUTER_API_KEY`. Set both in the PowerShell process
-that starts the backend; do not commit either secret.
+AI generation requires `OPENROUTER_API_KEY`. The `run-local` scripts set both;
+do not commit either secret.
 
-The PostgreSQL profile still requires database setup and schema migrations before
-it can be used as a deployed database.
+CORS: by default the API accepts requests from `http://localhost:*`, `http://127.0.0.1:*`
+and from `index.html` opened directly from disk (origin `null`). Override with the
+`CORS_ALLOWED_ORIGINS` environment variable (comma-separated patterns).
