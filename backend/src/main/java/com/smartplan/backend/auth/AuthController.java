@@ -3,6 +3,7 @@ package com.smartplan.backend.auth;
 import com.smartplan.backend.auth.dto.AuthResponse;
 import com.smartplan.backend.auth.dto.LoginRequest;
 import com.smartplan.backend.auth.dto.RegisterRequest;
+import com.smartplan.backend.auth.dto.UserResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -12,15 +13,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
-
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
     private final AuthService authService;
+    private final CurrentUserService currentUser;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, CurrentUserService currentUser) {
         this.authService = authService;
+        this.currentUser = currentUser;
     }
 
     @PostMapping("/register")
@@ -34,10 +35,7 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public Map<String, String> currentUser(@AuthenticationPrincipal Jwt jwt) {
-        return Map.of(
-                "userId", jwt.getSubject(),
-                "email", jwt.getClaimAsString("email")
-        );
+    public UserResponse currentUser(@AuthenticationPrincipal Jwt jwt) {
+        return UserResponse.from(currentUser.user(jwt));
     }
 }

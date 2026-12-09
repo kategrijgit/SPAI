@@ -1,7 +1,6 @@
 package com.smartplan.backend.auth;
 
 import java.time.Instant;
-import java.util.UUID;
 
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -18,7 +17,7 @@ public class JwtService {
         this.jwtEncoder = jwtEncoder;
     }
 
-    public String generateToken(UUID userId, String email) {
+    public String generateToken(Long userId, String email) {
         Instant now = Instant.now();
 
         JwtClaimsSet claims = JwtClaimsSet.builder()

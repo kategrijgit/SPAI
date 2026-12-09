@@ -58,7 +58,7 @@ public class AiService {
                 .asText();
 
             GeneratePlanResponse result = mapper.readValue(
-                content,
+                stripCodeFence(content),
                 GeneratePlanResponse.class
             );
 
@@ -95,9 +95,27 @@ public class AiService {
 
             return error("Nieprawidłowa odpowiedź AI");
 
+        } catch (IllegalStateException e) {
+            if (!"API key is missing".equals(e.getMessage())) {
+                return error("Błąd generowania harmonogramu. Spróbuj ponownie.");
+            }
+            return error("Generator AI nie jest skonfigurowany: brak klucza OPENROUTER_API_KEY na serwerze.");
         } catch (Exception e) {
-            return error("Błąd generowania harmonogramu");
+            return error("Błąd generowania harmonogramu. Spróbuj ponownie.");
         }
+    }
+
+    // Darmowe modele często owijają JSON w blok ```json ... ```.
+    static String stripCodeFence(String content) {
+        String text = content == null ? "" : content.trim();
+        if (text.startsWith("```")) {
+            int firstLineEnd = text.indexOf('\n');
+            int lastFence = text.lastIndexOf("```");
+            if (firstLineEnd > 0 && lastFence > firstLineEnd) {
+                text = text.substring(firstLineEnd + 1, lastFence).trim();
+            }
+        }
+        return text;
     }
 
     private GeneratePlanResponse error(String message) {
