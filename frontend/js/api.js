@@ -81,7 +81,7 @@
     return new ApiError(response.status, message);
   }
 
-  async function request(path, { method = "GET", body, auth = true } = {}) {
+  async function request(path, { method = "GET", body, auth = true, signal } = {}) {
     const headers = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (auth && session.token) headers.Authorization = `Bearer ${session.token}`;
@@ -91,9 +91,11 @@
       response = await fetch(`${window.SPAI_CONFIG.apiBaseUrl}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body)
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal
       });
-    } catch {
+    } catch (error) {
+      if (error && error.name === "AbortError") throw error; // anulowane przez użytkownika
       throw new ApiError(0, "Brak połączenia z serwerem. Czy backend jest uruchomiony?");
     }
 
@@ -151,10 +153,18 @@
       return request("/tasks/batch", { method: "PUT", body: tasks });
     },
 
-    generatePlan(prompt, clarification) {
+    // extra: { busy, previousPlan, change }, signal: AbortSignal do anulowania
+    generatePlan(prompt, clarification, extra = {}, signal) {
       return request("/plans/generate", {
         method: "POST",
-        body: { prompt, clarification: clarification || "" }
+        body: {
+          prompt,
+          clarification: clarification || "",
+          busy: extra.busy || [],
+          previousPlan: extra.previousPlan || null,
+          change: extra.change || null
+        },
+        signal
       });
     },
 

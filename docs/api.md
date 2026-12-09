@@ -92,14 +92,27 @@ list in the same format as `GET /api/tasks`.
 Requires an `OPENROUTER_API_KEY` in the backend process environment.
 
 ```json
-{"prompt":"Zaplanuj mi tydzień nauki","clarification":"Jestem wolny po 18:00"}
+{
+  "prompt":"Zaplanuj mi tydzień nauki",
+  "clarification":"Jestem wolny po 18:00",
+  "busy":[{"title":"Wykład","date":"2026-12-10","start":"10:00","end":"12:00"}],
+  "previousPlan":null,
+  "change":null
+}
 ```
+
+Only `prompt` is required.
+
+- `busy` — slots already in the user's calendar; the AI plans around them (at most 100 are sent to the model).
+- `previousPlan` + `change` — edit a plan proposed earlier: send that plan and the requested change
+  (e.g. `"przesuń basen na 18:00"`); the AI returns the whole plan with only that change applied.
 
 The response `status` is `ok`, `clarify`, or `error`:
 
-- `ok` — `tasks` contains the generated tasks (not saved yet; the frontend adds them with `PUT /api/tasks/batch`);
-- `clarify` — `questions` contains questions; send the answers in `clarification` with the same `prompt`;
-- `error` — `message` describes the problem.
+- `ok` — `tasks` contains the generated tasks (not saved yet; the frontend adds them with `PUT /api/tasks/batch`).
+  Assumptions the AI made (day, duration) are written in each task's `note`, starting with `Założenie:`;
+- `clarify` — `questions` contains at most 2 questions; send the answers in `clarification` with the same `prompt`;
+- `error` — `message` describes the problem in Polish, e.g. that the request is not about planning time.
 
 ## Plan history
 

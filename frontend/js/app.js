@@ -15,7 +15,10 @@
       tasks: null,
       selected: new Set(),
       error: "",
-      loading: false
+      loading: false,
+      change: "",
+      pending: {},
+      controller: null
     }
   };
 
@@ -343,6 +346,7 @@
     state.tasksLoaded = false;
     state.history = null;
     state.weekStart = startOfWeek(new Date());
+    if (state.generator.controller) state.generator.controller.abort();
     Object.assign(state.generator, {
       prompt: "",
       clarification: "",
@@ -350,7 +354,10 @@
       tasks: null,
       selected: new Set(),
       error: "",
-      loading: false
+      loading: false,
+      change: "",
+      pending: {},
+      controller: null
     });
   }
 
@@ -610,7 +617,11 @@
           </div>
         </form>
 
-        ${g.loading ? `<div class="loading"><span class="spinner"></span>AI układa plan…</div>` : ""}
+        ${g.loading ? `
+          <div class="loading">
+            <span class="spinner"></span>${g.pending.change ? "AI poprawia plan…" : "AI układa plan…"}
+            <button type="button" class="btn btn--ghost btn--small" id="gen-cancel">Anuluj</button>
+          </div>` : ""}
 
         ${g.error && !g.loading ? `<div class="banner banner--error">${esc(g.error)}</div>` : ""}
 
@@ -624,6 +635,7 @@
             </label>
             <div class="row">
               <span class="spacer"></span>
+              <button type="button" class="btn btn--ghost" id="clarify-cancel">Anuluj</button>
               <button type="submit" class="btn btn--primary">Wyślij odpowiedź</button>
             </div>
           </form>` : ""}
@@ -651,8 +663,12 @@
         return;
       }
       g.clarification = "";
+      g.tasks = null;
       runGeneration();
     });
+
+    const cancelBtn = document.getElementById("gen-cancel");
+    if (cancelBtn) cancelBtn.onclick = () => cancelGeneration();
 
     const clarifyForm = document.getElementById("clarify-form");
     if (clarifyForm) {
@@ -665,11 +681,13 @@
           return;
         }
         g.clarification = g.clarification ? `${g.clarification}\n${answer}` : answer;
-        runGeneration();
+        runGeneration(g.pending);
       });
+      document.getElementById("clarify-cancel").onclick = () => cancelGeneration();
     }
 
-    if (g.tasks) bindPreview(g);
+    // Podgląd jest ukryty podczas ładowania i przy pustym planie.
+    if (g.tasks && document.getElementById("change-form")) bindPreview(g);
   }
 
   function previewConflicts(generated) {
@@ -692,6 +710,7 @@
     });
     const sortedDates = [...groups.keys()].sort();
     const anyConflict = g.tasks.some((_, i) => conflicts.has(`new-${i}`));
+    const clashing = clashingTasks(pickedTasks(g));
 
     return `
       <div class="card stack" id="preview">
@@ -721,10 +740,22 @@
           </div>`
           )
           .join("")}
-        <div class="row row--wrap">
+        <form class="row row--wrap" id="change-form">
+          <label class="field field--grow">
+            <span>Popraw plan</span>
+            <input type="text" name="change" maxlength="1000" value="${esc(g.change)}"
+                   placeholder="np. przesuń basen na 18:00, dodaj przerwę po obiedzie" />
+          </label>
+          <button type="submit" class="btn btn--ghost">Popraw</button>
+        </form>
+        <div class="row row--wrap row--end">
           <button type="button" class="btn btn--ghost" id="regen-btn">Wygeneruj ponownie</button>
+          <button type="button" class="btn btn--danger-ghost" id="discard-btn">Odrzuć</button>
           <span class="spacer"></span>
+          ${clashing.length ? `<button type="button" class="btn btn--ghost" id="replace-clashing-btn">Zastąp tylko kolidujące (${clashing.length})</button>` : ""}
           <button type="button" class="btn btn--ghost" id="replace-btn" ${g.selected.size ? "" : "disabled"}>Zastąp cały kalendarz</button>
+        </div>
+        <div class="row row--end">
           <button type="button" class="btn btn--primary" id="accept-btn" ${g.selected.size ? "" : "disabled"}>Dodaj do kalendarza</button>
         </div>
       </div>`;
@@ -742,10 +773,48 @@
     const regen = document.getElementById("regen-btn");
     if (regen) regen.onclick = () => runGeneration();
 
-    const picked = () =>
-      g.tasks
-        .filter((_, i) => g.selected.has(i))
-        .map((t) => ({ id: null, title: t.title, date: t.date, start: t.start, end: t.end, note: t.note || "", done: false }));
+    document.getElementById("discard-btn").onclick = () => {
+      g.tasks = null;
+      g.selected = new Set();
+      g.change = "";
+      renderGenerator();
+    };
+
+    const changeForm = document.getElementById("change-form");
+    changeForm.change.addEventListener("input", () => {
+      g.change = changeForm.change.value;
+    });
+    changeForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const change = changeForm.change.value.trim();
+      if (!change) {
+        changeForm.change.focus();
+        return;
+      }
+      const previousPlan = g.tasks.map((t) => ({
+        id: null, title: t.title, date: t.date, start: t.start, end: t.end, note: t.note || "", done: false
+      }));
+      runGeneration({ previousPlan, change });
+    });
+
+    const picked = () => pickedTasks(g);
+
+    const replaceClashing = document.getElementById("replace-clashing-btn");
+    if (replaceClashing) {
+      replaceClashing.onclick = () => {
+        const chosen = picked();
+        const clashing = clashingTasks(chosen);
+        armConfirm(replaceClashing, `Usunąć ${clashing.length} ${plural(clashing.length, "kolidujące", "kolidujące", "kolidujących")}?`, async () => {
+          setBusy(replaceClashing, true, "Zapisywanie…");
+          const removed = new Set(clashing.map((t) => t.id));
+          const kept = state.tasks.filter((t) => !removed.has(t.id));
+          const ok = await updateTasks([...kept, ...chosen],
+            `Dodano ${chosen.length} ${plural(chosen.length, "zadanie", "zadania", "zadań")}, usunięto ${clashing.length} ${plural(clashing.length, "kolidujące", "kolidujące", "kolidujących")}.`);
+          if (ok) finishGeneration(chosen);
+          else setBusy(replaceClashing, false);
+        });
+      };
+    }
 
     const accept = document.getElementById("accept-btn");
     if (accept) {
@@ -777,35 +846,95 @@
     g.selected = new Set();
     g.prompt = "";
     g.clarification = "";
+    g.change = "";
+    g.pending = {};
     const first = sortTasks(chosen)[0];
     if (first) state.weekStart = startOfWeek(parseISODate(first.date));
     location.hash = "#/kalendarz";
   }
 
-  async function runGeneration() {
+  // Zaznaczone zadania z podglądu, gotowe do zapisu (bez id: serwer nada nowe).
+  function pickedTasks(g) {
+    return (g.tasks || [])
+      .filter((_, i) => g.selected.has(i))
+      .map((t) => ({ id: null, title: t.title, date: t.date, start: t.start, end: t.end, note: t.note || "", done: false }));
+  }
+
+  function overlaps(a, b) {
+    return a.date === b.date && toMinutes(a.start) < toMinutes(b.end) && toMinutes(b.start) < toMinutes(a.end);
+  }
+
+  // Istniejące zadania z kalendarza, które nakładają się na nowe.
+  function clashingTasks(newTasks) {
+    return state.tasks.filter((t) => newTasks.some((n) => overlaps(t, n)));
+  }
+
+  // Zajęte terminy od dziś, przekazywane do AI, żeby planowało w wolnym czasie.
+  function busySlots() {
+    const todayIso = toISODate(new Date());
+    return sortTasks(state.tasks.filter((t) => t.date >= todayIso))
+      .slice(0, 100)
+      .map((t) => ({ title: t.title, date: t.date, start: t.start, end: t.end }));
+  }
+
+  function cancelGeneration() {
     const g = state.generator;
+    const controller = g.controller;
+    g.controller = null;
+    if (controller) controller.abort();
+    const wasEditing = Boolean(g.pending.previousPlan);
+    g.loading = false;
+    g.questions = null;
+    g.clarification = "";
+    g.error = "";
+    g.pending = {};
+    if (!wasEditing) g.tasks = null; // przy poprawianiu wracamy do poprzedniego planu
+    toast("Anulowano.");
+    renderGenerator();
+  }
+
+  // extra: { previousPlan, change } przy poprawianiu gotowego planu.
+  async function runGeneration(extra = {}) {
+    const g = state.generator;
+    if (g.controller) g.controller.abort();
+    const controller = new AbortController();
+    g.controller = controller;
+    g.pending = extra;
     g.loading = true;
     g.error = "";
+    g.questions = null;
     renderGenerator();
     try {
       // Plan sprawdzamy na tle aktualnego kalendarza.
       await loadTasks();
-      const result = await api.generatePlan(g.prompt, g.clarification);
-      g.questions = null;
-      g.tasks = null;
+      const result = await api.generatePlan(g.prompt, g.clarification, { ...extra, busy: busySlots() }, controller.signal);
+      if (g.controller !== controller) return; // anulowane albo zastąpione nowym zapytaniem
       if (result.status === "ok") {
         g.tasks = Array.isArray(result.tasks) ? result.tasks : [];
         g.selected = new Set(g.tasks.map((_, i) => i));
+        if (extra.change) {
+          g.change = "";
+          toast("Plan poprawiony.", "success");
+        }
+        g.pending = {};
       } else if (result.status === "clarify") {
         g.questions = Array.isArray(result.questions) && result.questions.length ? result.questions : ["Doprecyzuj, proszę, swój plan."];
       } else {
         g.error = result.message || "Nie udało się wygenerować planu.";
+        g.pending = {};
+        if (!extra.previousPlan) g.tasks = null;
       }
     } catch (error) {
+      if (g.controller !== controller) return;
       g.error = error.message;
+      g.pending = {};
+      if (!extra.previousPlan) g.tasks = null;
     } finally {
-      g.loading = false;
-      if (currentRoute() === "generator") renderGenerator();
+      if (g.controller === controller) {
+        g.controller = null;
+        g.loading = false;
+        if (currentRoute() === "generator") renderGenerator();
+      }
     }
   }
 

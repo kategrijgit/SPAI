@@ -321,6 +321,10 @@ input[type="checkbox"] {
   align-items: flex-end;
 }
 
+.row--end {
+  justify-content: flex-end;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
