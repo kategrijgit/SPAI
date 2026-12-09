@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartPlan AI</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar hidden" id="topbar">
+    <a class="brand" href="#/kalendarz">
+      <span class="brand__mark">S</span>
+      <span class="brand__name">SmartPlan <em>AI</em></span>
+    </a>
+    <nav class="nav" aria-label="Nawigacja główna">
+      <a href="#/kalendarz" class="nav__link" data-route="kalendarz">Kalendarz</a>
+      <a href="#/generator" class="nav__link" data-route="generator">Generator AI</a>
+      <a href="#/historia" class="nav__link" data-route="historia">Historia</a>
+    </nav>
+    <div class="user">
+      <span class="user__name" id="user-name"></span>
+      <button type="button" class="btn btn--ghost btn--small" id="logout-btn">Wyloguj</button>
+    </div>
+  </header>
+
+  <main id="app" class="app" aria-live="polite"></main>
+
+  <div class="toast-stack" id="toasts" role="status"></div>
+
+  <dialog class="modal" id="task-modal">
+    <form method="dialog" class="modal__body" id="task-form" novalidate>
+      <h2 class="modal__title" id="task-modal-title">Nowe zadanie</h2>
+      <label class="field">
+        <span>Nazwa</span>
+        <input type="text" name="title" maxlength="200" required placeholder="np. Nauka do egzaminu" />
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>Data</span>
+          <input type="date" name="date" required />
+        </label>
+        <label class="field">
+          <span>Od</span>
+          <input type="time" name="start" required />
+        </label>
+        <label class="field">
+          <span>Do</span>
+          <input type="time" name="end" required />
+        </label>
+      </div>
+      <label class="field">
+        <span>Notatka</span>
+        <textarea name="note" rows="3" maxlength="2000" placeholder="Opcjonalnie"></textarea>
+      </label>
+      <label class="check">
+        <input type="checkbox" name="done" />
+        <span>Wykonane</span>
+      </label>
+      <p class="form-error hidden" id="task-form-error"></p>
+      <div class="modal__actions">
+        <button type="button" class="btn btn--danger-ghost hidden" id="task-delete-btn">Usuń</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn--ghost" id="task-cancel-btn">Anuluj</button>
+        <button type="submit" class="btn btn--primary" id="task-save-btn">Zapisz</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 ﻿param(
-    [switch]$SkipOpenRouterPrompt
+    [switch]$SkipOpenRouterPrompt,
+    # Uruchom z bazą PostgreSQL (docker compose up -d) zamiast lokalnej H2.
+    [switch]$Postgres
 )
 
 $ErrorActionPreference = 'Stop'
@@ -121,28 +123,45 @@ if (-not $env:OPENROUTER_API_KEY) {
     Write-Warning 'OPENROUTER_API_KEY не задан. Backend запустится, но генерация планов ИИ будет недоступна.'
 }
 
+$springProfile = 'local'
+if ($Postgres) {
+    $springProfile = 'postgres'
+    $dbPassword = Read-DotEnvValue -Path $dotenvFile -Name 'DB_PASSWORD'
+    if ([string]::IsNullOrWhiteSpace($dbPassword) -or $dbPassword -eq 'change_me') {
+        throw 'Ustaw DB_PASSWORD w pliku .env (obok .env.example) i uruchom bazę: docker compose up -d'
+    }
+    $env:DB_PASSWORD = $dbPassword
+}
+
 $javaPath = $null
 if ($env:JAVA_HOME) {
     $javaPath = Join-Path $env:JAVA_HOME 'bin\java.exe'
 }
 if (-not $javaPath -or -not (Test-Path -LiteralPath $javaPath)) {
+    $javaCommand = Get-Command java -ErrorAction SilentlyContinue
+    if ($javaCommand) {
+        $javaPath = $javaCommand.Source
+    }
+}
+if (-not $javaPath -or -not (Test-Path -LiteralPath $javaPath)) {
     $javaPath = 'D:\bin\java.exe'
 }
 if (-not (Test-Path -LiteralPath $javaPath)) {
-    throw 'Не найден java.exe. Убедись, что Java установлена и доступна в D:\bin\java.exe.'
+    throw 'Nie znaleziono java.exe. Zainstaluj Javę 21 i ustaw JAVA_HOME albo dodaj java do PATH.'
 }
 if (-not (Test-Path -LiteralPath $jarPath)) {
     throw "Не найден backend JAR: $jarPath. Сначала собери проект командой .\mvnw.cmd '-Dmaven.test.skip=true' package."
 }
 
-Write-Host 'Запускаю backend на http://127.0.0.1:8080. Остановка: Ctrl+C.'
+Write-Host "Uruchamiam backend (profil: $springProfile) na http://127.0.0.1:8080. Zatrzymanie: Ctrl+C."
 Push-Location $backendRoot
 try {
-    & $javaPath -jar $jarPath --spring.profiles.active=local
+    & $javaPath -jar $jarPath "--spring.profiles.active=$springProfile"
     exit $LASTEXITCODE
 }
 finally {
     Remove-Item Env:\JWT_SECRET -ErrorAction SilentlyContinue
     Remove-Item Env:\OPENROUTER_API_KEY -ErrorAction SilentlyContinue
+    Remove-Item Env:\DB_PASSWORD -ErrorAction SilentlyContinue
     Pop-Location
 }

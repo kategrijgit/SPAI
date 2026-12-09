@@ -58,6 +58,14 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-flyway</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-database-postgresql</artifactId>
+		</dependency>
 
 		<dependency>
 			<groupId>com.h2database</groupId>
@@ -92,6 +100,16 @@
 	</dependencies>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<!-- Jedno źródło migracji: katalog db/migrations w głównym folderze repozytorium. -->
+			<resource>
+				<directory>${project.basedir}/../db/migrations</directory>
+				<targetPath>db/migration</targetPath>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 			<groupId>org.springframework.boot</groupId>

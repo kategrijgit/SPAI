@@ -34,7 +34,7 @@ public class AuthService {
 
         if (users.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Этот email уже зарегистрирован");
+                    HttpStatus.CONFLICT, "Konto z tym adresem e-mail już istnieje");
         }
 
         UserEntity user = new UserEntity(
@@ -71,6 +71,6 @@ public class AuthService {
 
     private ResponseStatusException invalidCredentials() {
         return new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED, "Неверный email или пароль");
+                HttpStatus.UNAUTHORIZED, "Nieprawidłowy e-mail lub hasło");
     }
 }

@@ -61,7 +61,12 @@ Test records are rolled back after execution.
 
 ## Backend integration
 
-The database schema is ready for backend integration. Automatic migrations and Spring Boot integration are pending.
+The backend uses this schema directly: with the `postgres` profile, Flyway applies the
+files from `db/migrations` on startup (they are packaged into the backend from this
+folder). A database where V1 was applied manually is baselined as version 1.
+
+Add schema changes as new files (`V2__description.sql`, ...). Never edit a migration
+that has already been applied.
 
 The backend is responsible for password hashing, authorization and updating the `updated_at` field.
 

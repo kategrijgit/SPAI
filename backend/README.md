@@ -41,23 +41,17 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health
 зашифрованным; Enter запустит backend без генерации ИИ.
 Проверка `/api/health` подтверждает работу HTTP-сервера, а не готовность PostgreSQL.
 
-Для уже созданной базы PostgreSQL задайте параметры в текущем терминале:
+Для PostgreSQL: задай `DB_PASSWORD` в корневом `.env`, выполни `docker compose up -d`
+в корне репозитория и запусти `.\run-local.cmd -Postgres` (Windows) или
+`./run-local.sh --postgres` (macOS/Linux). Схему создаёт Flyway из `db/migrations`;
+Hibernate в профиле `postgres` таблицы не трогает.
 
-```powershell
-$env:SPRING_PROFILES_ACTIVE = 'postgres'
-$env:DB_URL = 'jdbc:postgresql://localhost:5432/smartplan'
-$env:DB_USER = 'smartplan'
-# Установите DB_PASSWORD в окружении перед запуском; не сохраняйте пароль в Git.
-.\mvnw.cmd spring-boot:run
-```
-
-Приложение не загружает корневой `.env` автоматически. PostgreSQL пока не настроен
-и подключение к нему не проверено. Перед созданием постоянных таблиц нужно добавить
-миграции; профиль `postgres` использует `ddl-auto=validate`.
+На macOS/Linux локальный запуск с H2: `./run-local.sh` (JWT-секрет создаётся в
+`backend/.local-secrets/jwt-secret`, ключ OpenRouter берётся из корневого `.env`).
 
 ## Что дальше
 
-В локальном профиле реализованы регистрация и вход с JWT, личные календарные задачи,
-генерация плана через OpenRouter и архив планов на аккаунт. API описан в
-`docs/api.md`. Перед публикацией нужно подготовить и проверить миграции PostgreSQL,
-настроить секреты и провести пользовательское тестирование.
+Реализованы регистрация и вход с JWT, личные календарные задачи, генерация плана
+через OpenRouter, архив планов (с полной копией задач) и удаление планов из архива.
+Сущности JPA соответствуют схеме `db/migrations/V1__initial_schema.sql`
+(`users`, `tasks`, `plans`, `plan_tasks`). API описан в `docs/api.md`.
