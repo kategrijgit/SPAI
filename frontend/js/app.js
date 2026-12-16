@@ -205,7 +205,7 @@
 
   // ---------- Routing ----------
 
-  const ROUTES = ["kalendarz", "generator", "historia"];
+  const ROUTES = ["kalendarz", "generator", "historia", "ustawienia"];
 
   function currentRoute() {
     const route = location.hash.replace(/^#\/?/, "");
@@ -240,6 +240,7 @@
     if (route === "kalendarz") showCalendar();
     else if (route === "generator") renderGenerator();
     else if (route === "historia") showHistory();
+    else if (route === "ustawienia") showSettings();
   }
 
   function renderLoading(text = "Ładowanie…") {
@@ -623,7 +624,8 @@
             <button type="button" class="btn btn--ghost btn--small" id="gen-cancel">Anuluj</button>
           </div>` : ""}
 
-        ${g.error && !g.loading ? `<div class="banner banner--error">${esc(g.error)}</div>` : ""}
+        ${g.error && !g.loading ? `<div class="banner banner--error">${esc(g.error)}${
+          /klucza OpenRouter/i.test(g.error) ? ` <a href="#/ustawienia">Przejdź do ustawień</a>` : ""}</div>` : ""}
 
         ${g.questions && !g.loading ? `
           <form class="card stack card--accent" id="clarify-form">
@@ -939,6 +941,130 @@
   }
 
   // ---------- Historia ----------
+
+  // ---------- Ustawienia ----------
+
+  const KEY_SOURCES = {
+    settings: "zapisany w Ustawieniach",
+    environment: "z pliku .env (zmienna OPENROUTER_API_KEY)",
+    "built-in": "wbudowany w aplikację"
+  };
+
+  async function showSettings() {
+    renderLoading("Wczytywanie ustawień…");
+    try {
+      const settings = await api.getSettings();
+      if (currentRoute() === "ustawienia") renderSettings(settings);
+    } catch (error) {
+      if (api.session.token) renderFailure(error.message, showSettings);
+    }
+  }
+
+  function renderSettings(st) {
+    const status = st.aiKeyConfigured
+      ? `<p class="status status--ok">Klucz jest ustawiony: <code>${esc(st.aiKeyPreview)}</code> — ${esc(KEY_SOURCES[st.aiKeySource] || st.aiKeySource)}.</p>`
+      : `<p class="status status--missing">Brak klucza. Generator AI nie będzie działał, reszta aplikacji tak.</p>`;
+
+    app.innerHTML = `
+      <section class="page page--narrow">
+        <div class="page-head">
+          <div>
+            <h1>Ustawienia</h1>
+            <p class="muted">${st.desktop ? "Ustawienia tej aplikacji na tym komputerze." : "Backend uruchomiony w trybie deweloperskim."}</p>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <h2>Generator AI — klucz OpenRouter</h2>
+          ${status}
+          ${st.desktop ? `
+            <form class="stack" id="key-form" autocomplete="off">
+              <label class="field">
+                <span>${st.aiKeyConfigured ? "Zamień na inny klucz" : "Wklej klucz OpenRouter"}</span>
+                <input type="password" name="key" placeholder="sk-or-v1-…" maxlength="300" spellcheck="false" />
+                <small class="muted">Klucz utworzysz na openrouter.ai → Keys → Create Key. Zostaje tylko na tym komputerze.</small>
+              </label>
+              <p class="form-error hidden" id="key-error"></p>
+              <div class="row row--wrap row--end">
+                ${st.aiKeySource === "settings" ? `<button type="button" class="btn btn--danger-ghost" id="key-remove">Usuń zapisany klucz</button>` : ""}
+                <button type="submit" class="btn btn--primary" id="key-save">Zapisz klucz</button>
+              </div>
+            </form>` : `
+            <p class="muted">Klucz ustawia się w pliku <code>.env</code> (OPENROUTER_API_KEY); po zmianie uruchom backend ponownie.</p>`}
+        </div>
+
+        ${st.desktop ? `
+          <div class="card stack">
+            <h2>Aplikacja</h2>
+            <p class="muted">SmartPlan AI działa w tle i jest otwarty w przeglądarce. Zamknięcie karty nie wyłącza aplikacji — użyj przycisku poniżej. Twoje dane zostają na tym komputerze.</p>
+            <div class="row row--end">
+              <button type="button" class="btn btn--ghost" id="app-shutdown">Zamknij aplikację</button>
+            </div>
+          </div>` : ""}
+      </section>`;
+
+    const form = document.getElementById("key-form");
+    if (form) {
+      const errorEl = document.getElementById("key-error");
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const key = form.key.value.trim();
+        if (!key) {
+          form.key.focus();
+          return;
+        }
+        const button = document.getElementById("key-save");
+        setBusy(button, true, "Zapisywanie…");
+        errorEl.classList.add("hidden");
+        try {
+          const updated = await api.saveAiKey(key);
+          toast("Klucz zapisany.", "success");
+          renderSettings(updated);
+        } catch (error) {
+          errorEl.textContent = error.message;
+          errorEl.classList.remove("hidden");
+          setBusy(button, false);
+        }
+      });
+      const remove = document.getElementById("key-remove");
+      if (remove) {
+        remove.addEventListener("click", () =>
+          armConfirm(remove, "Na pewno usunąć?", async () => {
+            try {
+              const updated = await api.removeAiKey();
+              toast("Zapisany klucz usunięty.", "success");
+              renderSettings(updated);
+            } catch (error) {
+              toast(error.message, "error");
+            }
+          })
+        );
+      }
+    }
+
+    const shutdown = document.getElementById("app-shutdown");
+    if (shutdown) {
+      shutdown.addEventListener("click", () =>
+        armConfirm(shutdown, "Na pewno zamknąć?", async () => {
+          setBusy(shutdown, true, "Zamykanie…");
+          try {
+            await api.shutdownApp();
+            document.getElementById("topbar").classList.add("hidden");
+            app.innerHTML = `
+              <section class="page page--narrow">
+                <div class="empty-state">
+                  <h2>Aplikacja została zamknięta</h2>
+                  <p>Możesz zamknąć tę kartę. Aby wrócić, uruchom SmartPlan AI ponownie.</p>
+                </div>
+              </section>`;
+          } catch (error) {
+            toast(error.message, "error");
+            setBusy(shutdown, false);
+          }
+        })
+      );
+    }
+  }
 
   async function showHistory() {
     renderLoading("Wczytywanie historii…");

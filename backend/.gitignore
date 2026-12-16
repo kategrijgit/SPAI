@@ -33,3 +33,6 @@ build/
 .vscode/
 /data/
 .local-secrets/
+
+# Klucz OpenRouter wbudowywany przy budowaniu aplikacji desktop (nigdy do Gita)
+src/main/resources/desktop-build.properties

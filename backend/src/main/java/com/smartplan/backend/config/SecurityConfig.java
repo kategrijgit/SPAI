@@ -22,6 +22,9 @@ public class SecurityConfig {
         http.authorizeHttpRequests(authorize -> authorize
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
+                // Frontend serwowany przez backend (aplikacja desktop i run-local).
+                .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.svg",
+                        "/css/**", "/js/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
@@ -31,6 +34,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/plans/history").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/plans/archive").authenticated()
                 .requestMatchers(HttpMethod.DELETE, "/api/plans/history/*").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/settings").authenticated()
+                .requestMatchers(HttpMethod.PUT, "/api/settings/ai-key").authenticated()
+                .requestMatchers(HttpMethod.DELETE, "/api/settings/ai-key").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/app/shutdown").authenticated()
                 .anyRequest().denyAll());
 
         http.csrf(csrf -> csrf.disable());

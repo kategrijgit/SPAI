@@ -156,6 +156,41 @@ Archiving an empty calendar returns HTTP 400.
 
 Returns HTTP 204. A plan that does not exist or belongs to another user returns HTTP 404.
 
+## Settings (desktop app)
+
+### Read settings
+
+`GET /api/settings`
+
+```json
+{"desktop":true,"aiKeyConfigured":true,"aiKeySource":"built-in","aiKeyPreview":"sk-or-v1…beef"}
+```
+
+`aiKeySource` is `settings` (saved in the app), `environment` (`OPENROUTER_API_KEY`), `built-in`
+(embedded when the app was built) or `null`. The key is resolved in that order.
+
+### Change or remove the OpenRouter key
+
+`PUT /api/settings/ai-key` with `{"key":"sk-or-v1-…"}`, `DELETE /api/settings/ai-key`.
+Only in the desktop app (`desktop: true`); otherwise HTTP 403 — on a server set `OPENROUTER_API_KEY`.
+
+### Close the desktop app
+
+`POST /api/app/shutdown` — HTTP 202, the app stops half a second later. Desktop app only.
+
+## Frontend
+
+The backend serves `frontend/` (copied into the jar at build time) at `http://localhost:8080/`,
+so the app and the API share one address. `frontend/js/config.js` uses `/api` in that case and
+`http://127.0.0.1:8080/api` when `index.html` is opened from disk.
+
+## Desktop mode
+
+Started from the packaged app (`-Dspai.desktop-launch=true`), with `--desktop`, or without `JWT_SECRET`,
+the backend prepares itself: data folder `~/.smartplan` (override with `SPAI_HOME`) with the H2 database,
+a generated JWT secret and logs; port 8080 or a free one; opens the browser; and if the app is
+already running it just opens the running copy.
+
 ## Databases and secrets
 
 - Profile `local` (default): file-backed H2 database at `backend/data/smartplan.mv.db`;

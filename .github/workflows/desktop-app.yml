@@ -1,0 +1,85 @@
+# Buduje aplikację SmartPlan AI dla macOS (.dmg) i Windows (.zip z SmartPlan AI.exe).
+#
+# Jak dostać pliki:
+#  - Release: GitHub -> Releases -> "Draft a new release" -> tag np. v1.0.0 -> Publish.
+#    Po kilku minutach pliki pojawią się w tym wydaniu (do pobrania dla każdego).
+#  - Ręcznie: Actions -> "Aplikacja desktop" -> Run workflow; pliki są w sekcji Artifacts.
+#
+# Klucz OpenRouter: Settings -> Secrets and variables -> Actions -> New repository secret
+# o nazwie OPENROUTER_API_KEY. Bez niego aplikacja zapyta o klucz w zakładce Ustawienia.
+name: Aplikacja desktop
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            label: macOS
+          - os: windows-latest
+            label: Windows
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Wersja aplikacji
+        shell: bash
+        run: |
+          TAG="${{ github.event.release.tag_name }}"
+          VERSION="${TAG#v}"
+          # jpackage przyjmuje tylko liczby, np. 1.0.3
+          if ! [[ "$VERSION" =~ ^[1-9][0-9]*(\.[0-9]+){0,2}$ ]]; then
+            VERSION="1.0.${{ github.run_number }}"
+          fi
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Wersja: $VERSION"
+
+      - name: Budowanie (macOS)
+        if: runner.os == 'macOS'
+        env:
+          OPENROUTER_BUILD_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          bash backend/build-desktop.sh
+          mkdir -p out
+          cp backend/target/desktop/*.dmg "out/SmartPlan-AI-macOS.dmg"
+
+      - name: Budowanie (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          OPENROUTER_BUILD_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          ./backend/build-desktop.ps1
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item backend/target/desktop/SmartPlan-AI-Windows.zip out/
+
+      - name: Pliki do pobrania (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartPlan-AI-${{ matrix.label }}
+          path: out/*
+          if-no-files-found: error
+
+      - name: Dodanie do wydania (Release)
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" out/* --clobber

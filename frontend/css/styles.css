@@ -969,3 +969,28 @@ input[type="checkbox"] {
     gap: 0;
   }
 }
+
+/* ---------- Ustawienia ---------- */
+
+.status {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+}
+
+.status--ok {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.status--missing {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.status code,
+.muted code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+}

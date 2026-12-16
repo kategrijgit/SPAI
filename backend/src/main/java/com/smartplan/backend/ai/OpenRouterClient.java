@@ -12,13 +12,17 @@ public class OpenRouterClient {
         .baseUrl("https://openrouter.ai/api/v1")
         .build();
 
+    private final OpenRouterKeyProvider keys;
+
+    public OpenRouterClient(OpenRouterKeyProvider keys) {
+        this.keys = keys;
+    }
+
     public String generate(String systemPrompt, String userPrompt) {
 
-        String apiKey = System.getenv("OPENROUTER_API_KEY");
-
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException("API key is missing");
-        }
+        String apiKey = keys.current()
+            .map(OpenRouterKeyProvider.Key::value)
+            .orElseThrow(() -> new IllegalStateException("API key is missing"));
 
         Map<String, Object> body = Map.of(
             "model", "openrouter/free",
