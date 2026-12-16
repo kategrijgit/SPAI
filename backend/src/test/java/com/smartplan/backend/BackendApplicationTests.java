@@ -23,7 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         webEnvironment = WebEnvironment.RANDOM_PORT,
         properties = {
                 "jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
-                "spring.datasource.url=jdbc:h2:mem:backend-test;DB_CLOSE_DELAY=-1"
+                "spring.datasource.url=jdbc:h2:mem:backend-test;DB_CLOSE_DELAY=-1",
+                "spai.home=${java.io.tmpdir}/smartplan-test-${random.uuid}"
         }
 )
 @ActiveProfiles("local")
@@ -193,6 +194,32 @@ class BackendApplicationTests {
 
         assertEquals(204, send("DELETE", "/api/plans/history/" + planId, "", token).statusCode());
         assertEquals("[]", get("/api/plans/history", token).body());
+    }
+
+    @Test
+    void frontendIsServedByBackend() throws Exception {
+        var index = get("/", null);
+        assertEquals(200, index.statusCode());
+        assertTrue(index.body().contains("SmartPlan AI"));
+        assertEquals(200, get("/js/app.js", null).statusCode());
+        assertEquals(200, get("/css/styles.css", null).statusCode());
+        var config = get("/js/config.js", null);
+        assertEquals(200, config.statusCode());
+        assertTrue(config.body().contains("/api"));
+    }
+
+    @Test
+    void settingsShowKeyStatusButKeyChangesNeedDesktopApp() throws Exception {
+        assertEquals(401, get("/api/settings", null).statusCode());
+
+        String token = register();
+        JsonNode settings = JSON.readTree(get("/api/settings", token).body());
+        assertFalse(settings.path("desktop").asBoolean());
+
+        var change = send("PUT", "/api/settings/ai-key",
+                "{\"key\":\"sk-or-v1-0123456789abcdef0123\"}", token);
+        assertEquals(403, change.statusCode());
+        assertEquals(403, send("POST", "/api/app/shutdown", "", token).statusCode());
     }
 
     @Test

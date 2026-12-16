@@ -10,7 +10,7 @@ $secretsDirectory = Join-Path $backendRoot '.local-secrets'
 $jwtSecretFile = Join-Path $secretsDirectory 'jwt-secret.dpapi'
 $openRouterKeyFile = Join-Path $secretsDirectory 'openrouter-key.dpapi'
 $dotenvFile = Join-Path (Split-Path $backendRoot -Parent) '.env'
-$jarPath = Join-Path $backendRoot 'target\backend-0.0.1-SNAPSHOT.jar'
+$jarPath = Join-Path $backendRoot 'target\smartplan.jar'
 
 function Save-ProtectedSecret {
     param(

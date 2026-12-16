@@ -119,7 +119,7 @@ public class AiService {
             if (!"API key is missing".equals(e.getMessage())) {
                 return error("Błąd generowania harmonogramu. Spróbuj ponownie.");
             }
-            return error("Generator AI nie jest skonfigurowany: brak klucza OPENROUTER_API_KEY na serwerze.");
+            return error("Brak klucza OpenRouter. Dodaj go w zakładce Ustawienia (albo w pliku .env).");
         } catch (Exception e) {
             return error("Błąd generowania harmonogramu. Spróbuj ponownie.");
         }

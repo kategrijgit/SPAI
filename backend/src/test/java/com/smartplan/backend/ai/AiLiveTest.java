@@ -15,7 +15,7 @@ class AiLiveTest {
     void generateRealSchedule() {
 
         AiService service = new AiService(
-            new OpenRouterClient(),
+            new OpenRouterClient(new OpenRouterKeyProvider("")),
             new AiValidator(),
             JsonMapper.builder().build()
         );

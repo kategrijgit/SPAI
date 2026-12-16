@@ -176,6 +176,22 @@
       return request("/plans/archive", { method: "POST", body: { title } });
     },
 
+    getSettings() {
+      return request("/settings");
+    },
+
+    saveAiKey(key) {
+      return request("/settings/ai-key", { method: "PUT", body: { key } });
+    },
+
+    removeAiKey() {
+      return request("/settings/ai-key", { method: "DELETE" });
+    },
+
+    shutdownApp() {
+      return request("/app/shutdown", { method: "POST" });
+    },
+
     deletePlan(id) {
       return request(`/plans/history/${encodeURIComponent(id)}`, { method: "DELETE" });
     }
